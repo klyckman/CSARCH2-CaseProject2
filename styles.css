@@ -5,6 +5,27 @@
   --ink: #eaf2ff;
   --muted: #a8bbd4;
   --accent: #76deef;
+  --header-border: #263c54;
+  --panel-border: #223951;
+  --field-border: #334b65;
+  --field: #09192b;
+  --focus: #f4cf80;
+  --on-accent: #081424;
+}
+
+:root[data-theme="light"] {
+  color-scheme: light;
+  --bg: #edf4f8;
+  --panel: #ffffff;
+  --ink: #132940;
+  --muted: #465e74;
+  --accent: #006979;
+  --header-border: #c6d6e0;
+  --panel-border: #c6d6e0;
+  --field-border: #768b9b;
+  --field: #f7fafc;
+  --focus: #965400;
+  --on-accent: #ffffff;
 }
 
 * {
@@ -27,7 +48,7 @@ header, form, section {
 }
 
 header {
-  border-bottom: 1px solid #263c54;
+  border-bottom: 1px solid var(--header-border);
 }
 
 .bar, main {
@@ -45,6 +66,45 @@ header {
 .bar strong {
   font-size: 1.55rem;
   letter-spacing: -.06em;
+}
+
+#lightMode {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 10px;
+  border: 1px solid var(--field-border);
+  border-radius: 8px;
+  background: var(--field);
+  color: var(--ink);
+  font-size: .88rem;
+  cursor: pointer;
+}
+
+.switch-track {
+  display: flex;
+  align-items: center;
+  width: 30px;
+  height: 18px;
+  padding: 2px;
+  border: 1px solid currentColor;
+  border-radius: 12px;
+  color: var(--muted);
+}
+
+.switch-track::after {
+  content: "";
+  width: 12px;
+  height: 12px;
+  border-radius: 50%;
+  background: currentColor;
+}
+
+#lightMode[aria-checked="true"] .switch-track {
+  justify-content: flex-end;
+  background: var(--accent);
+  color: var(--on-accent);
+  border-color: var(--accent);
 }
 
 button, select, input {
@@ -93,7 +153,7 @@ h1 {
 }
 
 form, section {
-  border: 1px solid #223951;
+  border: 1px solid var(--panel-border);
   border-radius: 12px;
   padding: 28px;
   min-width: 0;
@@ -119,8 +179,8 @@ label, dt, .bits b {
 
 select, input {
   display: block;
-  border: 1px solid #334b65;
-  background: #09192b;
+  border: 1px solid var(--field-border);
+  background: var(--field);
   color: var(--ink);
   padding: 10px 14px;
   border-radius: 8px;
@@ -133,7 +193,7 @@ select, input {
   border: 0;
   border-radius: 8px;
   background: var(--accent);
-  color: var(--bg);
+  color: var(--on-accent);
   font-weight: bold;
   padding: 12px;
   text-align: left;
@@ -141,7 +201,7 @@ select, input {
 }
 
 :focus-visible {
-  outline: 3px solid #f4cf80;
+  outline: 3px solid var(--focus);
   outline-offset: 3px;
 }
 
@@ -191,12 +251,15 @@ section h2 {
 
 @media(max-width:760px) {
   .bar {
-    align-items: flex-start;
-    flex-direction: column;
+    display: grid;
+    grid-template-columns: 1fr auto;
     padding-top: 12px;
     gap: 2px;
   }
   nav {
+    grid-column: 1 / -1;
+    grid-row: 2;
+    justify-content: flex-start;
     gap: 0;
     flex-wrap: wrap;
   }

@@ -7,6 +7,29 @@ const memory = new DataView(new ArrayBuffer(8));
 const actions = ['Convert', 'Round value', 'Add operands', 'Multiply operands'];
 let mode = 0;
 
+const lightMode = $('lightMode');
+const themeKey = 'csarch2-binary64-theme';
+
+function setTheme(theme) {
+  document.documentElement.dataset.theme = theme;
+  lightMode.setAttribute('aria-checked', String(theme === 'light'));
+}
+
+try {
+  if (localStorage.getItem(themeKey) === 'light') setTheme('light');
+} catch {
+  // Storage may be unavailable when opening the calculator as a local file.
+}
+
+lightMode.addEventListener('click', () => {
+  const theme = document.documentElement.dataset.theme === 'light' ? 'dark' : 'light';
+  setTheme(theme);
+  try {
+    localStorage.setItem(themeKey, theme);
+  } catch {
+    // The selected theme still applies for this page visit.
+  }
+});
 
 function bits(value) {
   memory.setFloat64(0, value);
