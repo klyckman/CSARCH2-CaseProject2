@@ -11,6 +11,7 @@
   --field: #09192b;
   --focus: #f4cf80;
   --on-accent: #081424;
+  --error: #ffb4ad;
 }
 
 :root[data-theme="light"] {
@@ -26,6 +27,7 @@
   --field: #f7fafc;
   --focus: #965400;
   --on-accent: #ffffff;
+  --error: #a12120;
 }
 
 * {
@@ -66,6 +68,10 @@ header {
 .bar strong {
   font-size: 1.55rem;
   letter-spacing: -.06em;
+}
+
+.bar {
+  flex-wrap: wrap;
 }
 
 #lightMode {
@@ -152,6 +158,10 @@ h1 {
   gap: 20px;
 }
 
+.workspace > form {
+  align-self: start;
+}
+
 form, section {
   border: 1px solid var(--panel-border);
   border-radius: 12px;
@@ -188,6 +198,32 @@ select, input {
   margin-top: 5px;
 }
 
+.select-field {
+  display: block;
+  position: relative;
+  margin-top: 5px;
+}
+
+.select-field select {
+  appearance: none;
+  -webkit-appearance: none;
+  margin-top: 0;
+  padding-inline-end: 42px;
+}
+
+.select-field::after {
+  content: "";
+  position: absolute;
+  inset-inline-end: 16px;
+  top: 50%;
+  width: 8px;
+  height: 8px;
+  border: solid var(--ink);
+  border-width: 0 1.5px 1.5px 0;
+  transform: translateY(-70%) rotate(45deg);
+  pointer-events: none;
+}
+
 .action {
   margin-top: auto;
   border: 0;
@@ -207,7 +243,7 @@ select, input {
 
 .bits {
   display: grid;
-  grid-template-columns: auto minmax(0, 1fr) minmax(0, 3fr);
+  grid-template-columns: minmax(0, .7fr) minmax(0, 1.3fr) minmax(0, 3fr);
   gap: 14px;
   margin: 6px 0 22px;
 }
@@ -245,6 +281,104 @@ li {
   display: none;
 }
 
+.hint, .error {
+  display: block;
+  margin-top: 6px;
+  font-size: .8rem;
+}
+
+.error:empty, #copyStatus:empty {
+  display: none;
+}
+
+.error, #status[data-error] {
+  color: var(--error);
+}
+
+input[aria-invalid="true"] {
+  border: 2px solid var(--error);
+}
+
+#status, #copyStatus {
+  font-size: .88rem;
+  color: var(--muted);
+}
+
+.classification {
+  display: inline-block;
+  margin: 0 0 16px;
+  padding: 3px 10px;
+  border: 1px solid var(--field-border);
+  border-radius: 20px;
+  font-size: .8rem;
+  color: var(--muted);
+}
+
+.output-label {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 5px;
+}
+
+.copy {
+  min-height: 36px;
+  border: 1px solid var(--field-border);
+  border-radius: 6px;
+  background: var(--field);
+  color: var(--accent);
+  padding: 5px 10px;
+  cursor: pointer;
+  font-size: .8rem;
+}
+
+.copy:hover {
+  border-color: var(--accent);
+}
+
+details {
+  margin-top: 24px;
+}
+
+ol {
+  padding-left: 24px;
+}
+
+li {
+  padding: 6px 0 6px 4px;
+}
+
+dialog {
+  width: min(550px, 92%);
+  border: 1px solid var(--field-border);
+  border-radius: 12px;
+  background: var(--panel);
+  color: var(--ink);
+}
+
+dialog::backdrop {
+  background: rgb(0 0 0 / .6);
+}
+
+dialog form {
+  display: block;
+  padding: 12px 0 0;
+  min-height: 0;
+  border: 0;
+}
+
+textarea {
+  width: 100%;
+  margin-top: 5px;
+  padding: 10px;
+  background: var(--field);
+  color: var(--ink);
+  border: 1px solid var(--field-border);
+  border-radius: 6px;
+  font: .95rem/1.5 Consolas, monospace;
+}
+
 section h2 {
   margin-bottom: 20px;
 }
@@ -278,5 +412,14 @@ section h2 {
   }
   .action {
     margin-top: 8px;
+  }
+  form, section {
+    padding: 20px;
+  }
+  .bits {
+    grid-template-columns: auto 1fr;
+  }
+  .bits > div:last-child {
+    grid-column: 1 / -1;
   }
 }

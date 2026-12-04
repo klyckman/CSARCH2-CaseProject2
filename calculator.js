@@ -3,7 +3,6 @@ const $ = id => document.getElementById(id);
 const form = document.querySelector('form');
 const tabs = [...document.querySelectorAll('nav button')];
 const details = document.querySelector('details');
-const memory = new DataView(new ArrayBuffer(8));
 const actions = ['Convert', 'Round value', 'Add operands', 'Multiply operands'];
 let mode = 0;
 
@@ -31,139 +30,119 @@ lightMode.addEventListener('click', () => {
   }
 });
 
-function bits(value) {
-  memory.setFloat64(0, value);
-  return memory.getBigUint64(0);
-}
-
-function operand(text) {
-  const s = text.trim();
-  if ($('format').selectedIndex === 2) {
-    if (!/^(?:0x)?[0-9a-f]{16}$/i.test(s)) throw Error('Enter exactly 16 hexadecimal digits per operand.');
-    memory.setBigUint64(0, BigInt('0x' + s.replace(/^0x/i, '')));
-    return memory.getFloat64(0);
+function resetErrors() {
+  for (const id of ['first', 'second', 'precision']) {
+    $(id).removeAttribute('aria-invalid');
+    $(id + 'Error').textContent = '';
   }
-  if (!/^[+-]?(?:(?:\d+\.?\d*|\.\d+)(?:e[+-]?\d+)?|Infinity|NaN)$/i.test(s))
-    throw Error('Enter a decimal number, Infinity, or NaN.');
-  if (/infinity/i.test(s)) return s.startsWith('-') ? -Infinity : Infinity;
-  return Number(s);
 }
 
-// Retain digits in the original radix so halfway cases stay exact.
-
-function rounding(text, radix, precision) {
-  const s = text.trim();
-  const valid = radix === 2 ? /^[+-]?(?:[01]+\.?[01]*|\.[01]+)$/ : /^[+-]?(?:\d+\.?\d*|\.\d+)$/;
-  if (!valid.test(s)) throw Error('Enter a fixed-point value in the selected base.');
-  const negative = s.startsWith('-');
-  const [whole, fraction = ''] = s.replace(/^[+-]/, '').split('.');
-  const raw = whole + fraction;
-  const digits = raw.replace(/^0+/, '');
-  if (!digits) return Array(4).fill(negative ? '-0' : '0');
-  const keep = digits.slice(0, precision).padEnd(precision, '0');
-  const tail = digits.slice(precision);
-  const nonzero = /[1-9]/.test(tail);
-  const first = Number(tail[0] || 0);
-  const odd = Number(keep.at(-1)) % 2 === 1;
-  const nearest = first > radix / 2 || (first === radix / 2 && (/[1-9]/.test(tail.slice(1)) || odd));
-  const power = whole.length - (raw.length - digits.length) - precision;
-  return [false, !negative && nonzero, negative && nonzero, nearest].map(increment => {
-    let result = (BigInt((radix === 2 ? '0b' : '') + keep) + BigInt(increment)).toString(radix);
-    if (power >= 0) result += '0'.repeat(power);
-    else {
-      result = result.padStart(1 - power, '0');
-      result = result.slice(0, power) + '.' + result.slice(power);
-      if (result.replace(/^0*\.?0*/, '').replace('.', '').length > precision && result.endsWith('0')) result = result.slice(0, -1).replace(/\.$/, '');
-    }
-    return (negative ? '-' : '') + result;
-  });
-}
-
-function unpack(n) {
-  const word = bits(n);
-  const exponent = Number((word >> 52n) & 2047n);
-  let integer = word & ((1n << 52n) - 1n);
-  if (exponent) integer += 1n << 52n;
-  if (word >> 63n) integer = -integer;
-  return {integer, scale: Math.max(exponent, 1) - 1075};
-}
-// Each exact operand is a signed integer significand times a power of two.
-
-function trace(a, b, result) {
-  const steps = [];
-  if (![a, b].every(Number.isFinite)) return ['Classify operands before alignment.', 'IEEE special-value rules give ' + String(result) + '. GRS rounding is unnecessary.'];
-  const x = unpack(a), y = unpack(b);
-  steps.push('Decode A = ' + x.integer + ' × 2^' + x.scale + ' and B = ' + y.integer + ' × 2^' + y.scale + '.');
-  let n, scale;
-  if (mode === 2) {
-    scale = Math.min(x.scale, y.scale);
-    n = (x.integer << BigInt(x.scale - scale)) + (y.integer << BigInt(y.scale - scale));
-    steps.push('Align exactly at 2^' + scale + ' and add signed significands.');
-  } else {
-    n = x.integer * y.integer;
-    scale = x.scale + y.scale;
-    steps.push('Multiply signed significands and add their exponents.');
-  }
-  if (!n) return [...steps, 'The exact result is zero. No digits are discarded.'];
-  const magnitude = n < 0n ? -n : n;
-  const width = magnitude.toString(2).length;
-  const drop = Math.max(0, width - 53, -1074 - scale);
-  const shift = BigInt(drop);
-  const kept = magnitude >> shift;
-  const bit = k => k < 0 ? 0 : Number((magnitude >> BigInt(k)) & 1n);
-  const g = bit(drop - 1), r = bit(drop - 2);
-  const sticky = Number((magnitude & ((1n << BigInt(Math.max(0, drop - 2))) - 1n)) !== 0n);
-  steps.push('Exact magnitude = ' + magnitude.toString(2) + '₂ × 2^' + scale + '. Retain ' + kept.toString(2) + '₂ at scale 2^' + (scale + drop) + '.');
-  steps.push('Guard ' + g + ' · Round ' + r + ' · Sticky ' + sticky + '. ' + (g && (r || sticky || (kept & 1n)) ? 'Increment' : 'Keep') + ' the retained magnitude (nearest, ties to even).');
-  if (!Number.isFinite(result)) steps.push('The rounded exponent exceeds the finite range. Encode infinity.');
-  return steps;
-}
-
-function clear(message) {
+function clear(message = '') {
   $('status').textContent = message;
-  $('encoding').hidden = $('rounded').hidden = details.hidden = true;
+  $('status').removeAttribute('data-error');
+  $('copyStatus').textContent = '';
+  $('encoding').hidden = $('rounded').hidden = $('roundingCopy').hidden = details.hidden = true;
+  copyValues.clear();
 }
 
-function calculate() {
-  clear('');
-  try {
-    if (mode === 1) {
-      const precision = Number($('precision').value);
-      if (!Number.isInteger(precision) || precision < 1 || precision > 1024) throw Error('Choose a precision from 1 to 1024.');
-      const values = rounding($('first').value, $('format').selectedIndex === 1 ? 2 : 10, precision);
-      document.querySelectorAll('dd').forEach((node, i) => node.textContent = values[i]);
-      $('rounded').hidden = false;
-      return;
+function calculate(focusErrors = false) {
+  clear();
+  resetErrors();
+  const invalid = [];
+  const read = (id, parse) => {
+    try { return parse($(id).value); }
+    catch (error) {
+      $(id).setAttribute('aria-invalid', 'true');
+      $(id + 'Error').textContent = error.message;
+      invalid.push(id);
     }
-    const a = operand($('first').value);
-    const b = mode > 1 ? operand($('second').value) : 0;
-    const result = mode === 2 ? a + b : mode === 3 ? a * b : a;
-    const word = bits(result), binary = word.toString(2).padStart(64, '0');
-    $('part0').textContent = binary[0];
-    $('part1').textContent = binary.slice(1, 12);
-    $('part2').textContent = binary.slice(12).match(/.{4}/g).join(' ');
-    $('hex').textContent = '0x' + word.toString(16).toUpperCase().padStart(16, '0');
-    $('decimal').textContent = Object.is(result, -0) ? '-0' : String(result);
+  };
+  let values, calculation, word;
+  if (mode === 1) {
+    const precision = read('precision', text => {
+      const p = Number(text);
+      if (!text.trim() || !Number.isInteger(p) || p < 1 || p > 1024)
+        throw Error('Choose a whole number from 1 to 1024.');
+      return p;
+    });
+    values = read('first', text => Binary64.rounding(text, $('format').value === 'binary' ? 2 : 10, precision ?? 4));
+  } else {
+    const a = read('first', text => Binary64.parseOperand(text, $('format').value));
+    const b = mode > 1 ? read('second', text => Binary64.parseOperand(text, $('format').value)) : 0n;
+    if (!invalid.length) {
+      calculation = mode > 1 ? Binary64.operate(mode === 2 ? 'add' : 'multiply', a, b) : null;
+      word = calculation ? calculation.word : a;
+    }
+  }
+  if (invalid.length) {
+    $('status').textContent = 'Check the highlighted inputs.';
+    $('status').dataset.error = 'true';
+    if (focusErrors) $(['first', 'second', 'precision'].find(id => invalid.includes(id))).focus();
+    return;
+  }
+  if (mode === 1) {
+    const names = [...document.querySelectorAll('#rounded dt')].map(node => node.textContent);
+    document.querySelectorAll('#rounded dd').forEach((node, i) => node.textContent = values[i]);
+    copyValues.set('rounding', names.map((name, i) => name + ': ' + values[i]).join('\n'));
+    $('rounded').hidden = $('roundingCopy').hidden = false;
+  } else {
+    const result = Binary64.formatWord(word);
+    $('part0').textContent = result.sign;
+    $('part1').textContent = result.exponent;
+    $('part2').textContent = result.fraction;
+    $('hex').textContent = result.hex;
+    $('decimal').textContent = result.decimal;
+    $('classification').textContent = result.classification;
     $('decRow').hidden = mode === 0;
     $('encoding').hidden = false;
-    if (mode > 1) {
-      document.querySelector('ol').replaceChildren(...trace(a, b, result).map(step => {
+    copyValues.set('binary', result.sign + ' ' + result.exponent + ' ' + result.fraction);
+    copyValues.set('hex', result.hex);
+    copyValues.set('decimal', result.decimal);
+    if (calculation) {
+      document.querySelector('ol').replaceChildren(...calculation.steps.map(step => {
         const item = document.createElement('li');
         item.textContent = step;
         return item;
       }));
       details.hidden = false;
     }
-  } catch (error) {
-    clear(error.message);
   }
+  $('status').textContent = 'Result updated.';
 }
+
+// Clipboard access can be denied on local files. Keep the full result selectable.
+const copyValues = new Map();
+let copyRequest = 0;
+document.querySelectorAll('[data-copy]').forEach(button => button.addEventListener('click', async () => {
+  const request = ++copyRequest;
+  const text = copyValues.get(button.dataset.copy);
+  if (text === undefined) return;
+  try {
+    await navigator.clipboard.writeText(text);
+    if (request === copyRequest && copyValues.get(button.dataset.copy) === text)
+      $('copyStatus').textContent = 'Copied to clipboard.';
+  } catch {
+    if (request !== copyRequest || copyValues.get(button.dataset.copy) !== text) return;
+    $('manualCopy').value = text;
+    $('copyDialog').showModal();
+    $('manualCopy').focus();
+    $('manualCopy').select();
+    $('copyStatus').textContent = 'Clipboard unavailable. Select and copy the result in the dialog.';
+  }
+}));
 
 function formatLabels() {
   const binary = $('format').selectedIndex === 1;
   $('precisionLabel').firstElementChild.textContent = binary ? 'Significant bits' : 'Significant digits';
   $('first').placeholder = binary ? '1.10101' : $('format').selectedIndex === 2 ? '3FF8000000000000' : '13.25';
   $('second').placeholder = $('first').placeholder;
+  const hint = mode === 1
+    ? 'Use fixed-point ' + (binary ? 'binary (0 and 1)' : 'decimal') + ', such as ' + (binary ? '1.10101' : '-36.6265') + '. Scientific notation is not accepted here.'
+    : $('format').value === 'hex'
+      ? 'Enter 16 hexadecimal digits, such as 3FF8000000000000. An optional 0x prefix is accepted.'
+      : 'Examples: 13.25, -0, 1e-3, Infinity, or NaN.';
+  $('firstHint').textContent = hint;
+  $('secondHint').textContent = hint;
 }
 const saved = [['13.25', '', '4', 0], ['-36.6265', '', '4', 0], ['1.5', '0.25', '4', 0], ['1.5', '0.25', '4', 0]];
 
@@ -176,6 +155,8 @@ function selectMode(i) {
   $('format').selectedIndex = f;
   $('format').options[1].hidden = i !== 1;
   $('format').options[2].hidden = i < 2;
+  $('format').options[1].disabled = i !== 1;
+  $('format').options[2].disabled = i < 2;
   $('formatLabel').hidden = i === 0;
   $('secondLabel').hidden = i < 2;
   $('second').disabled = i < 2;
@@ -193,12 +174,16 @@ tabs.forEach((tab, i) => tab.addEventListener('click', () => {
   saved[mode] = [$('first').value, $('second').value, $('precision').value, $('format').selectedIndex];
   selectMode(i);
 }));
-form.addEventListener('input', () => {
+form.addEventListener('input', event => {
+  if (['first', 'second', 'precision'].includes(event.target.id)) {
+    event.target.removeAttribute('aria-invalid');
+    $(event.target.id + 'Error').textContent = '';
+  } else if (event.target.id === 'format') resetErrors();
   formatLabels();
   clear('Submit to see the updated result.');
 });
 form.addEventListener('submit', event => {
   event.preventDefault();
-  calculate();
+  calculate(true);
 });
 selectMode(0);

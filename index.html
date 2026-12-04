@@ -5,6 +5,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <title>Binary64 · Machine 3</title>
     <link rel="stylesheet" href="styles.css">
+    <script src="binary64.js" defer></script>
     <script src="calculator.js" defer></script>
   </head>
   <body>
@@ -27,53 +28,62 @@
       <small>CSARCH2 &nbsp; / &nbsp; MACHINE 03</small>
       <h1>Conversion</h1>
       <div class="workspace">
-        <form>
+        <form novalidate>
           <h2>Inputs</h2>
           <label hidden id="formatLabel">
             <span>Input format</span>
-            <select id="format">
-              <option>Decimal</option>
-              <option>Binary</option>
-              <option>IEEE hexadecimal</option>
-            </select>
+            <span class="select-field">
+              <select id="format">
+                <option value="decimal">Decimal</option>
+                <option value="binary">Binary</option>
+                <option value="hex">IEEE hexadecimal</option>
+              </select>
+            </span>
           </label>
           <label>
             <span id="firstLabel">Decimal value</span>
-            <input id="first" value="13.25" required autocomplete="off" spellcheck="false">
+            <input id="first" value="13.25" required autocomplete="off" spellcheck="false" aria-labelledby="firstLabel" aria-describedby="firstHint firstError">
+            <span class="hint" id="firstHint"></span>
+            <span class="error" id="firstError"></span>
           </label>
           <label hidden id="secondLabel">
-            Operand B
-            <input id="second" autocomplete="off" spellcheck="false">
+            <span id="secondTitle">Operand B</span>
+            <input id="second" autocomplete="off" spellcheck="false" aria-labelledby="secondTitle" aria-describedby="secondHint secondError">
+            <span class="hint" id="secondHint"></span>
+            <span class="error" id="secondError"></span>
           </label>
           <label hidden id="precisionLabel">
-            <span>Significant digits</span>
-            <input id="precision" type="number" min="1" max="1024" step="1" value="4">
+            <span id="precisionTitle">Significant digits</span>
+            <input id="precision" type="number" min="1" max="1024" step="1" value="4" required aria-labelledby="precisionTitle" aria-describedby="precisionHint precisionError">
+            <span class="hint" id="precisionHint">Count from the first nonzero digit or bit, not the decimal point. Choose 1–1024.</span>
+            <span class="error" id="precisionError"></span>
           </label>
           <button class="action">Convert</button>
         </form>
-        <section aria-live="polite">
+        <section aria-label="Calculation result">
           <h2>Result</h2>
-          <p id="status"></p>
+          <p id="status" role="status" aria-atomic="true"></p>
           <div id="encoding">
-            <small>Binary representation</small>
+            <p id="classification" class="classification"></p>
+            <div class="output-label"><small>Binary representation</small><button type="button" class="copy" data-copy="binary" aria-label="Copy binary representation">Copy</button></div>
             <div class="bits">
               <div>
-                <b>Sign</b>
+                <b>Sign · 1 bit</b>
                 <code id="part0"></code>
               </div>
               <div>
-                <b>Exponent</b>
+                <b>Exponent · 11 bits</b>
                 <code id="part1"></code>
               </div>
               <div>
-                <b>Fraction</b>
+                <b>Fraction · 52 bits</b>
                 <code id="part2"></code>
               </div>
             </div>
-            <small>Hexadecimal</small>
+            <div class="output-label"><small>Hexadecimal</small><button type="button" class="copy" data-copy="hex" aria-label="Copy hexadecimal result">Copy</button></div>
             <output id="hex"></output>
             <div id="decRow" hidden>
-              <small>Decimal</small>
+              <div class="output-label"><small>Decimal</small><button type="button" class="copy" data-copy="decimal" aria-label="Copy decimal result">Copy</button></div>
               <output id="decimal"></output>
             </div>
           </div>
@@ -87,12 +97,21 @@
             <dt>Nearest, ties to even</dt>
             <dd></dd>
           </dl>
+          <button type="button" class="copy" data-copy="rounding" id="roundingCopy" hidden>Copy all rounding results</button>
           <details hidden>
             <summary>Step-by-step GRS solution</summary>
             <ol></ol>
           </details>
+          <p id="copyStatus" role="status" aria-atomic="true"></p>
         </section>
       </div>
     </main>
+    <dialog id="copyDialog" aria-labelledby="copyTitle" aria-describedby="copyHint">
+      <h2 id="copyTitle">Copy result</h2>
+      <p id="copyHint">Press Ctrl+C or ⌘C, or use your device’s Copy action.</p>
+      <label for="manualCopy">Result text</label>
+      <textarea id="manualCopy" readonly rows="6"></textarea>
+      <form method="dialog"><button class="copy">Close</button></form>
+    </dialog>
   </body>
 </html>
